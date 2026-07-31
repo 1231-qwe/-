@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.archive.mapper.ArchiveMapper">
+
+    <!-- 结果映射：ArchiveVO 包含产品、项目、分类信息 -->
+    <resultMap id="archiveVOMap" type="com.archive.dto.ArchiveVO">
+        <id property="archiveId" column="archive_id"/>
+        <result property="productId" column="product_id"/>
+        <result property="projectId" column="project_id"/>
+        <result property="standardPrice" column="standard_price"/>
+        <result property="remarks" column="remarks"/>
+        <result property="status" column="status"/>
+        <result property="createdBy" column="created_by"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedBy" column="updated_by"/>
+        <result property="updatedAt" column="updated_at"/>
+        <result property="productName" column="product_name"/>
+        <result property="productModel" column="product_model"/>
+        <result property="categoryName" column="category_name"/>
+        <result property="projectName" column="project_name"/>
+        <result property="projectCode" column="project_code"/>
+        <result property="projectLeader" column="project_leader"/>
+        <result property="categoryId" column="category_id"/>
+        <result property="creatorName" column="creator_name"/>
+    </resultMap>
+
+    <!-- 公共查询字段（关联产品、项目、分类、创建人） -->
+    <sql id="archiveVOColumns">
+        SELECT
+            a.archive_id,
+            a.product_id,
+            a.project_id,
+            a.standard_price,
+            a.remarks,
+            a.status,
+            a.created_by,
+            a.created_at,
+            a.updated_by,
+            a.updated_at,
+            p.product_name,
+            p.product_model,
+            p.category_id,
+            pc.category_name,
+            proj.project_name,
+            proj.project_code,
+            proj.project_leader,
+            su.real_name AS creator_name
+        FROM archive a
+        LEFT JOIN product p ON a.product_id = p.product_id
+        LEFT JOIN product_category pc ON p.category_id = pc.category_id
+        LEFT JOIN project proj ON a.project_id = proj.project_id
+        LEFT JOIN sys_user su ON a.created_by = su.user_id
+    </sql>
+
+    <!-- 分页查询档案列表（关联产品、项目、分类表） -->
+    <select id="selectArchivePage" resultMap="archiveVOMap">
+        <include refid="archiveVOColumns"/>
+        <where>
+            <if test="query.keyword != null and query.keyword != ''">
+                AND (
+                    p.product_name LIKE CONCAT('%', #{query.keyword}, '%')
+                    OR p.product_model LIKE CONCAT('%', #{query.keyword}, '%')
+                    OR proj.project_name LIKE CONCAT('%', #{query.keyword}, '%')
+                    OR proj.project_code LIKE CONCAT('%', #{query.keyword}, '%')
+                )
+            </if>
+            <if test="query.categoryId != null">
+                AND p.category_id = #{query.categoryId}
+            </if>
+            <if test="query.projectId != null">
+                AND a.project_id = #{query.projectId}
+            </if>
+            <if test="query.minPrice != null">
+                AND a.standard_price &gt;= #{query.minPrice}
+            </if>
+            <if test="query.maxPrice != null">
+                AND a.standard_price &lt;= #{query.maxPrice}
+            </if>
+            <if test="query.startDate != null and query.startDate != ''">
+                AND a.created_at &gt;= #{query.startDate}
+            </if>
+            <if test="query.endDate != null and query.endDate != ''">
+                AND a.created_at &lt;= CONCAT(#{query.endDate}, ' 23:59:59')
+            </if>
+            <if test="query.status != null">
+                AND a.status = #{query.status}
+            </if>
+        </where>
+        ORDER BY a.created_at DESC
+    </select>
+
+    <!-- 根据ID查询档案详情（含关联信息） -->
+    <select id="selectArchiveDetailById" resultMap="archiveVOMap">
+        <include refid="archiveVOColumns"/>
+        WHERE a.archive_id = #{archiveId}
+    </select>
+
+    <!-- 检查重复（同产品+同项目，有效记录） -->
+    <select id="checkDuplicate" resultType="com.archive.entity.Archive">
+        SELECT
+            archive_id,
+            product_id,
+            project_id,
+            standard_price,
+            remarks,
+            status,
+            created_by,
+            created_at,
+            updated_by,
+            updated_at
+        FROM archive
+        WHERE product_id = #{productId}
+          AND project_id = #{projectId}
+          AND status = 1
+        LIMIT 1
+    </select>
+
+    <!-- 根据产品ID查询关联档案（双向关联查询） -->
+    <select id="selectByProductId" resultMap="archiveVOMap">
+        <include refid="archiveVOColumns"/>
+        WHERE a.product_id = #{productId}
+          AND a.status = 1
+        ORDER BY a.created_at DESC
+    </select>
+
+    <!-- 根据项目ID查询关联档案（双向关联查询） -->
+    <select id="selectByProjectId" resultMap="archiveVOMap">
+        <include refid="archiveVOColumns"/>
+        WHERE a.project_id = #{projectId}
+          AND a.status = 1
+        ORDER BY a.created_at DESC
+    </select>
+
+    <!-- 根据ID列表查询档案（批量导出） -->
+    <select id="selectArchiveListByIds" resultMap="archiveVOMap">
+        <include refid="archiveVOColumns"/>
+        WHERE a.archive_id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+        AND a.status = 1
+        ORDER BY a.created_at DESC
+    </select>
+
+</mapper>

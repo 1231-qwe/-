@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.archive.mapper.OperationLogMapper">
+
+    <!-- 结果映射：OperationLog -->
+    <resultMap id="operationLogMap" type="com.archive.entity.OperationLog">
+        <id property="logId" column="log_id"/>
+        <result property="userId" column="user_id"/>
+        <result property="operationType" column="operation_type"/>
+        <result property="targetType" column="target_type"/>
+        <result property="targetId" column="target_id"/>
+        <result property="operationContent" column="operation_content"/>
+        <result property="oldValue" column="old_value"/>
+        <result property="newValue" column="new_value"/>
+        <result property="ipAddress" column="ip_address"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="username" column="username"/>
+        <result property="realName" column="real_name"/>
+    </resultMap>
+
+    <!-- 公共查询条件 -->
+    <sql id="logQueryCondition">
+        <where>
+            <if test="query.userId != null">
+                AND l.user_id = #{query.userId}
+            </if>
+            <if test="query.operationType != null and query.operationType != ''">
+                AND l.operation_type = #{query.operationType}
+            </if>
+            <if test="query.targetType != null and query.targetType != ''">
+                AND l.target_type = #{query.targetType}
+            </if>
+            <if test="query.startTime != null">
+                AND l.created_at &gt;= #{query.startTime}
+            </if>
+            <if test="query.endTime != null">
+                AND l.created_at &lt;= #{query.endTime}
+            </if>
+        </where>
+    </sql>
+
+    <!-- 公共查询字段 -->
+    <sql id="logColumns">
+        SELECT l.log_id, l.user_id, l.operation_type, l.target_type,
+               l.target_id, l.operation_content, l.old_value, l.new_value,
+               l.ip_address, l.created_at,
+               u.username, u.real_name
+        FROM operation_log l
+        LEFT JOIN sys_user u ON l.user_id = u.user_id
+    </sql>
+
+    <!-- 分页查询操作日志（关联用户表获取用户名） -->
+    <select id="selectLogPage" resultMap="operationLogMap">
+        <include refid="logColumns"/>
+        <include refid="logQueryCondition"/>
+        ORDER BY l.created_at DESC
+    </select>
+
+    <!-- 查询日志列表（导出用，不分页） -->
+    <select id="selectLogList" resultMap="operationLogMap">
+        <include refid="logColumns"/>
+        <include refid="logQueryCondition"/>
+        ORDER BY l.created_at DESC
+    </select>
+
+</mapper>
